@@ -13,6 +13,7 @@ import com.intellij.execution.testframework.sm.runner.SMTRunnerConsoleProperties
 import com.intellij.execution.ui.ConsoleView
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.util.io.FileUtil
+import com.intellij.util.net.NetUtils
 import com.intellij.util.execution.ParametersListUtil
 import io.pivotal.intellij.jasmine.util.JsRegexUtil
 import io.pivotal.intellij.jasmine.util.TestNameUtil
@@ -39,20 +40,21 @@ class JasmineRunProfileState(
 
         // Add debug options if we're in debug mode
         val isDebug = executor.id == DefaultDebugExecutor.EXECUTOR_ID
-        if (isDebug) {
+        if (isDebug && runSettings.runner == JasmineRunner.NODE) {
             // Add Node.js debug options
             commandLine.addParameter("--inspect-brk")
         }
-        
+
         // Add user-specified node options
         val nodeOptionsList = ParametersListUtil.parse(runSettings.nodeOptions.trim())
         commandLine.addParameters(nodeOptionsList)
 
         commandLine.addParameter(jasminePath(runConfig))
 
-        when (runSettings.runner) {
-            JasmineRunner.NODE -> addNodeRunnerParameters(commandLine, runSettings)
-            JasmineRunner.BROWSER -> addBrowserRunnerParameters(commandLine, runSettings)
+        when {
+            runSettings.runner == JasmineRunner.NODE -> addNodeRunnerParameters(commandLine, runSettings)
+            isDebug -> addBrowserDebugServerParameters(commandLine, runSettings)
+            else -> addBrowserRunnerParameters(commandLine, runSettings)
         }
 
         val processHandler = KillableColoredProcessHandler(commandLine)
@@ -100,6 +102,28 @@ class JasmineRunProfileState(
         }
     }
 
+    /** Port of the spec server started for debugging; set when the browser runner is started with the debug executor. */
+    var debugServerPort: Int? = null
+        private set
+
+    /** Folder of the generated browser config, where it also reports the resolved config (see intellij_browser_config.mjs). */
+    var browserConfigDir: File? = null
+        private set
+
+    /**
+     * For debugging, only serve the specs: [io.pivotal.intellij.jasmine.debug.JasmineBrowserDebugRunner] opens
+     * a browser on the server and connects the JavaScript debugger to it.
+     */
+    private fun addBrowserDebugServerParameters(commandLine: GeneralCommandLine, runSettings: JasmineRunSettings) {
+        val port = NetUtils.findAvailableSocketPort()
+        debugServerPort = port
+
+        commandLine.addParameter("serve")
+        commandLine.addParameters(ParametersListUtil.parse(runSettings.extraJasmineOptions.trim()))
+        commandLine.addParameter("--config=${writeBrowserConfig(runSettings)}")
+        commandLine.addParameter("--port=$port")
+    }
+
     private fun jasminePath(runConfig: JasmineRunConfiguration): String {
         val jasminePath = Paths.get(runConfig.selectedJasminePackage().systemDependentPath)
             .resolve(runConfig.jasmineRunSettings.effectiveExecutable())
@@ -115,6 +139,7 @@ class JasmineRunProfileState(
 
     private fun writeBrowserConfig(runSettings: JasmineRunSettings): String {
         val dir = FileUtil.createTempDirectory("intellij_jasmine_browser", null, true)
+        browserConfigDir = dir
 
         // .cjs: the reporter is a CommonJS module, whatever "type" a package.json above the temp dir declares
         copyResource("intellij_reporter.js", File(dir, "intellij_reporter.cjs"))

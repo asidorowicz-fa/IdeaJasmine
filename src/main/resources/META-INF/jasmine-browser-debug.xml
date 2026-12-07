@@ -1,0 +1,6 @@
+<idea-plugin>
+  <extensions defaultExtensionNs="com.intellij">
+    <!-- order="first": ahead of the Node.js debug runner, which handles every NodeDebugRunConfiguration -->
+    <programRunner implementation="io.pivotal.intellij.jasmine.debug.JasmineBrowserDebugRunner" order="first"/>
+  </extensions>
+</idea-plugin>

@@ -27,9 +27,14 @@ the test console like those of the Node runner, and running a single spec file, 
   or the context menu picks the browser runner, and so does running a `jasmine-browser.*` config file.
 * "Jasmine config file" is your `jasmine-browser` config. Leave it empty to use the runner's default locations.
 * Put runner options in "Extra Jasmine options", e.g. `--browser=firefox`.
-* Debugging is not supported with the browser runner, because the specs run in the browser rather than in Node.
-  Start `jasmine-browser-runner serve` and use the browser's developer tools, or a JavaScript Debug run configuration
-  pointed at the server's URL.
+* Debug works too, with breakpoints in your specs and sources. The IDE's JavaScript debugger supports
+  Chromium-based browsers only, so debugging uses Google Chrome, Microsoft Edge or Chromium, whatever browser
+  your config names. The plugin starts
+  `jasmine-browser-runner serve`, opens the browser on it (headless if your config uses a headless browser) and
+  connects the debugger. Results show in the browser page rather than in the test tree, and closing the browser
+  ends the session. The browser is the first Chrome-family one in Settings | Tools | Web Browsers and Preview that is
+  installed, or else Chrome, Edge or Chromium from their usual locations. This needs the bundled JavaScript Debugger
+  plugin.
 
 ## Development
 

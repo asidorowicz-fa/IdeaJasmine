@@ -7,6 +7,8 @@
   <depends>JavaScript</depends>
   <depends>com.intellij.modules.lang</depends>
   <depends>com.intellij.modules.json</depends>
+  <!-- Debugging specs with jasmine-browser-runner uses the JavaScript debugger -->
+  <depends optional="true" config-file="jasmine-browser-debug.xml">JavaScriptDebugger</depends>
 
   <extensions defaultExtensionNs="com.intellij">
     <configurationType implementation="io.pivotal.intellij.jasmine.JasmineConfigurationType"/>

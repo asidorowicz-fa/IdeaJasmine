@@ -8,6 +8,8 @@
 // Its parameters are read from intellij_browser_config.json next to it:
 //   configFile: the user's config file ("" to use the runner's defaults)
 //   specFile:   absolute path of the spec file to run ("" for all specs)
+//
+// It writes intellij_browser_resolved.json next to it, for debugging.
 
 import fs from 'node:fs';
 import path from 'node:path';
@@ -70,6 +72,21 @@ config.reporters = [...(config.reporters || []), new IntelliJReporter()];
 
 if (params.specFile) {
   config.specFiles = [specFileRelativeToSpecDir(config, params.specFile)];
+}
+
+// For debugging: where specs and sources are served from (/__spec__, /__src__),
+// so the debugger can map them back to files, and the configured browser.
+{
+  const projectBaseDir = path.resolve(config.projectBaseDir || '.');
+  const browser = config.browser;
+  fs.writeFileSync(
+    new URL('./intellij_browser_resolved.json', import.meta.url),
+    JSON.stringify({
+      specDir: path.resolve(projectBaseDir, config.specDir || ''),
+      srcDir: path.resolve(projectBaseDir, config.srcDir || ''),
+      browserName: (typeof browser === 'string' ? browser : browser && browser.name) || '',
+    })
+  );
 }
 
 export default config;

@@ -3,6 +3,8 @@ package io.pivotal.intellij.jasmine
 import com.intellij.execution.ExecutionException
 import com.intellij.execution.Executor
 import com.intellij.execution.executors.DefaultDebugExecutor
+import com.intellij.ide.plugins.PluginManagerCore
+import com.intellij.openapi.extensions.PluginId
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.configurations.LocatableConfigurationBase
 import com.intellij.execution.configurations.RuntimeConfigurationError
@@ -29,11 +31,10 @@ class JasmineRunConfiguration(project: Project, factory: ConfigurationFactory, n
     override fun getConfigurationEditor() = JasmineConfigurationEditor(project)
 
     override fun getState(executor: Executor, environment: ExecutionEnvironment): JasmineRunProfileState {
-        if (jasmineRunSettings.runner == JasmineRunner.BROWSER && executor.id == DefaultDebugExecutor.EXECUTOR_ID) {
-            throw ExecutionException(
-                "Debugging is not supported with jasmine-browser-runner: the specs run in the browser, not in Node. " +
-                        "Run the tests instead, or start 'jasmine-browser-runner serve' and debug them in the browser."
-            )
+        // Debugging with the browser runner is handled by JasmineBrowserDebugRunner, registered only with the debugger
+        if (jasmineRunSettings.runner == JasmineRunner.BROWSER && executor.id == DefaultDebugExecutor.EXECUTOR_ID &&
+            PluginManagerCore.getPlugin(PluginId.getId(JAVASCRIPT_DEBUGGER_PLUGIN))?.isEnabled != true) {
+            throw ExecutionException("Debugging specs in the browser needs the JavaScript Debugger plugin, which is disabled.")
         }
         return JasmineRunProfileState(project, this, executor, environment)
     }
@@ -100,3 +101,5 @@ class JasmineRunConfiguration(project: Project, factory: ConfigurationFactory, n
     }
 }
 
+
+private const val JAVASCRIPT_DEBUGGER_PLUGIN = "JavaScriptDebugger"

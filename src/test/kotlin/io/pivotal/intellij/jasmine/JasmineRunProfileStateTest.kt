@@ -1,6 +1,6 @@
 package io.pivotal.intellij.jasmine
 
-import com.intellij.execution.ExecutionException
+import com.intellij.execution.Executor
 import com.intellij.execution.configurations.ConfigurationFactory
 import com.intellij.execution.executors.DefaultDebugExecutor
 import com.intellij.execution.executors.DefaultRunExecutor
@@ -130,13 +130,34 @@ class JasmineRunProfileStateTest : BasePlatformTestCase() {
         assertTrue(command, command.contains("runSpecs --browser=firefox --config="))
     }
 
-    fun `test browser runner cannot be debugged`() {
+    fun `test debugging the browser runner serves the specs on a free port`() {
+        val (command, state) = commandLineAndState(
+            JasmineRunSettings(runner = JasmineRunner.BROWSER, extraJasmineOptions = "--browser=firefox"),
+            DefaultDebugExecutor.getDebugExecutorInstance()
+        )
+
+        val port = state.debugServerPort!!
+        assertTrue(command, command.contains("jasmine-browser-runner serve --browser=firefox --config="))
+        assertTrue(command, command.endsWith("--port=$port"))
+        assertFalse(command, command.contains("runSpecs"))
+        assertFalse(command, command.contains("--inspect-brk"))
+        assertEquals(generatedConfigFile(command).parentFile, state.browserConfigDir)
+    }
+
+    fun `test debugging the node runner still uses the node inspector`() {
+        val (command, state) = commandLineAndState(JasmineRunSettings(), DefaultDebugExecutor.getDebugExecutorInstance())
+
+        assertTrue(command, command.contains("--inspect-brk"))
+        assertNull(state.debugServerPort)
+    }
+
+    fun `test browser runner can be debugged`() {
         val config = JasmineRunConfiguration(project, configFactory, "")
         config.jasmineRunSettings = JasmineRunSettings(runner = JasmineRunner.BROWSER)
         val debugExecutor = DefaultDebugExecutor.getDebugExecutorInstance()
         val environment = ExecutionEnvironmentBuilder.create(debugExecutor, config).build()
 
-        assertThrows(ExecutionException::class.java) { config.getState(debugExecutor, environment) }
+        assertNotNull(config.getState(debugExecutor, environment))
     }
 
     private fun generatedConfigFile(command: String): File {
@@ -144,12 +165,15 @@ class JasmineRunProfileStateTest : BasePlatformTestCase() {
         return File(path)
     }
 
-    private fun commandLineFromSettings(runSettings: JasmineRunSettings = JasmineRunSettings()): String {
+    private fun commandLineFromSettings(runSettings: JasmineRunSettings = JasmineRunSettings()): String =
+        commandLineAndState(runSettings, runExecutor).first
+
+    private fun commandLineAndState(runSettings: JasmineRunSettings, executor: Executor): Pair<String, JasmineRunProfileState> {
         val config = JasmineRunConfiguration(project, configFactory, "")
         config.jasmineRunSettings = runSettings.copy()
 
-        val execEnvironment = ExecutionEnvironmentBuilder.create(runExecutor, config).build()
-        val runState = JasmineRunProfileState(project, config, runExecutor, execEnvironment)
-        return (runState.startProcess() as KillableColoredProcessHandler).commandLine
+        val execEnvironment = ExecutionEnvironmentBuilder.create(executor, config).build()
+        val runState = JasmineRunProfileState(project, config, executor, execEnvironment)
+        return Pair((runState.startProcess() as KillableColoredProcessHandler).commandLine, runState)
     }
 }
